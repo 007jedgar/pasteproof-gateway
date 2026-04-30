@@ -3,8 +3,13 @@ import { detect, type EntityType } from '@pasteproof/detectors'
 import { Vault } from '@pasteproof/vault'
 import { DEFAULT_POLICY, type PolicyConfig } from './profiles.js'
 
-function syntheticToken(type: EntityType, realValue: string): string {
-  const h = createHash('sha256').update(realValue).digest('hex')
+export interface TokenVault {
+  getOrCreate(entityType: string, realValue: string, generate: (attempt: number) => string): string
+  resolve(token: string): string | null
+}
+
+function syntheticToken(type: EntityType, realValue: string, attempt = 0): string {
+  const h = createHash('sha256').update(`${realValue}:${attempt}`).digest('hex')
   switch (type) {
     case 'email':
       return `user_${h.slice(0, 4)}@example.com`
@@ -32,16 +37,18 @@ function syntheticToken(type: EntityType, realValue: string): string {
 export interface TokenizeResult {
   text: string
   entities: Partial<Record<EntityType, number>>
+  actions: { tokenized: number; blocked: number }
   mappings: Map<string, string>
 }
 
 export function tokenizeText(
   text: string,
-  vault: Vault,
+  vault: TokenVault,
   policy: PolicyConfig = DEFAULT_POLICY
 ): TokenizeResult {
   const detections = detect(text)
   const entities: Partial<Record<EntityType, number>> = {}
+  const actions = { tokenized: 0, blocked: 0 }
   const mappings = new Map<string, string>()
 
   const sorted = [...detections].sort((a, b) => b.start - a.start)
@@ -53,18 +60,20 @@ export function tokenizeText(
 
     if (action === 'block') {
       replacement = `[BLOCKED_${d.type.toUpperCase()}]`
+      actions.blocked += 1
     } else {
-      replacement = vault.getOrCreate(d.type, d.value, () =>
-        syntheticToken(d.type, d.value)
+      replacement = vault.getOrCreate(d.type, d.value, (attempt) =>
+        syntheticToken(d.type, d.value, attempt)
       )
       mappings.set(replacement, d.value)
+      actions.tokenized += 1
     }
 
     entities[d.type] = (entities[d.type] ?? 0) + 1
     result = result.slice(0, d.start) + replacement + result.slice(d.end)
   }
 
-  return { text: result, entities, mappings }
+  return { text: result, entities, actions, mappings }
 }
 
 /**
@@ -86,15 +95,14 @@ const SYNTHETIC_TOKEN_PATTERNS: RegExp[] = [
 export function rehydrateText(
   text: string,
   mappings: Map<string, string>,
-  vault?: Vault
+  vault?: Pick<TokenVault, 'resolve'>
 ): string {
   let result = text
 
   // Current-request tokens (fast path — no vault round-trip needed)
-  for (const [token, real] of mappings) {
-    if (result.includes(token)) {
-      result = result.split(token).join(real)
-    }
+  if (mappings.size > 0) {
+    const re = new RegExp([...mappings.keys()].map(escapeRegExp).join('|'), 'g')
+    result = result.replace(re, (token) => mappings.get(token) ?? token)
   }
 
   // Vault fallback — catches tokens from prior turns in multi-turn conversations
@@ -125,3 +133,7 @@ export {
   type PolicyConfig,
   type Profile,
 } from './profiles.js'
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}

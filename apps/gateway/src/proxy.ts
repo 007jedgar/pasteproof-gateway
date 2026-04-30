@@ -36,7 +36,7 @@ export async function proxyMessages(c: Context): Promise<Response> {
   }
 
   const requestStart = Date.now()
-  const { body: tokenizedBody, entities, mappings, latencyMs: pipelineMs } = processRequest(requestBody)
+  const { body: tokenizedBody, entities, actions, mappings, latencyMs: pipelineMs } = processRequest(requestBody)
 
   const upstreamHeaders = new Headers({ 'content-type': 'application/json' })
   for (const key of PASSTHROUGH_HEADERS) {
@@ -74,14 +74,13 @@ export async function proxyMessages(c: Context): Promise<Response> {
 
   const totalMs = Date.now() - requestStart
   const model = (requestBody as { model?: string }).model ?? 'unknown'
-  const tokenized = Object.values(entities).reduce((s, v) => s + (v ?? 0), 0)
 
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     provider: 'anthropic',
     model,
     entities,
-    actions: { tokenized },
+    actions,
     pipelineMs,
     latencyMs: totalMs,
   }))

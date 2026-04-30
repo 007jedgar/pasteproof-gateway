@@ -46,7 +46,16 @@ export async function startGateway(
   })
 
   // Wait briefly for the gateway to start accepting connections
-  await waitForHealth(port, 5000)
+  try {
+    await waitForHealth(port, 5000)
+  } catch (err) {
+    if (child.pid) {
+      try {
+        process.kill(child.pid, 'SIGTERM')
+      } catch {}
+    }
+    throw err
+  }
 
   writeGatewayState(child.pid!, port, profile)
   child.unref()

@@ -86,6 +86,8 @@ pasteproof claude --profile metabase
 ## Profiles
 
 Profiles live in `~/.pasteproof/profiles/` (local) or `/data/profiles/` (Docker).
+Set `PASTEPROOF_CONFIG_DIR` to use a different local config directory for both
+the gateway and CLI state.
 
 ```bash
 pasteproof profile list

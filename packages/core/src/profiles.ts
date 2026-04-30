@@ -47,12 +47,12 @@ export const DEFAULT_PROFILES: readonly Profile[] = [
   },
   {
     name: 'metabase',
-    description: 'Metabase query result analysis — tokenize customer data',
+    description: 'Metabase query result analysis - tokenize customer data',
     policy: { ...DEFAULT_POLICY },
   },
   {
     name: 'datadog',
-    description: 'Datadog log analysis — tokenize IPs and IDs',
+    description: 'Datadog log analysis - tokenize IPs and IDs',
     policy: {
       email: 'tokenize',
       ip_address: 'tokenize',

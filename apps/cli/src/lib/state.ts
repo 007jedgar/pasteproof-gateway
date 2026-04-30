@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 
-export const STATE_DIR = join(homedir(), '.pasteproof')
+export const STATE_DIR = process.env.PASTEPROOF_CONFIG_DIR ?? join(homedir(), '.pasteproof')
 export const PROFILES_DIR = join(STATE_DIR, 'profiles')
 
 const PID_FILE = join(STATE_DIR, 'gateway.pid')
@@ -36,9 +36,23 @@ export interface GatewayState {
 
 export function readGatewayState(): GatewayState | null {
   if (!existsSync(PID_FILE)) return null
-  const pid = Number(readFileSync(PID_FILE, 'utf8').trim())
-  const port = Number(readFileSync(PORT_FILE, 'utf8').trim())
-  const profile = readFileSync(PROFILE_FILE, 'utf8').trim()
+  let pid: number
+  let port: number
+  let profile: string
+
+  try {
+    pid = Number(readFileSync(PID_FILE, 'utf8').trim())
+    port = Number(readFileSync(PORT_FILE, 'utf8').trim())
+    profile = readFileSync(PROFILE_FILE, 'utf8').trim()
+  } catch {
+    clearGatewayState()
+    return null
+  }
+
+  if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(port) || port <= 0 || !profile) {
+    clearGatewayState()
+    return null
+  }
 
   const running = isProcessAlive(pid)
   if (!running) {

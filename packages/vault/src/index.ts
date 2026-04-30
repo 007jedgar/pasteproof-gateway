@@ -6,6 +6,8 @@ export class Vault {
   private stmtGet: Database.Statement
   private stmtInsert: Database.Statement
   private stmtResolve: Database.Statement
+  private stmtTokenExists: Database.Statement
+  private closed = false
 
   constructor(path: string) {
     this.db = new Database(path)
@@ -22,6 +24,7 @@ export class Vault {
         UNIQUE(entity_type, real_value)
       );
       CREATE INDEX IF NOT EXISTS idx_token ON mappings(token);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_token ON mappings(token);
     `)
 
     this.stmtGet = this.db.prepare(
@@ -33,21 +36,30 @@ export class Vault {
     this.stmtResolve = this.db.prepare(
       'SELECT real_value FROM mappings WHERE token = ?'
     )
+    this.stmtTokenExists = this.db.prepare(
+      'SELECT 1 FROM mappings WHERE token = ?'
+    )
   }
 
   getOrCreate(
     entityType: string,
     realValue: string,
-    generate: () => string
+    generate: (attempt: number) => string
   ): string {
     const row = this.stmtGet.get(entityType, realValue) as
       | { token: string }
       | undefined
     if (row) return row.token
 
-    const token = generate()
-    this.stmtInsert.run(entityType, realValue, token)
-    return token
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const token = generate(attempt)
+      if (this.tokenExists(token)) continue
+
+      this.stmtInsert.run(entityType, realValue, token)
+      return token
+    }
+
+    throw new Error(`Unable to generate unique token for ${entityType}`)
   }
 
   resolve(token: string): string | null {
@@ -58,6 +70,12 @@ export class Vault {
   }
 
   close(): void {
+    if (this.closed) return
     this.db.close()
+    this.closed = true
+  }
+
+  private tokenExists(token: string): boolean {
+    return this.stmtTokenExists.get(token) !== undefined
   }
 }

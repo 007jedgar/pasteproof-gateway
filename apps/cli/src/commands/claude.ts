@@ -18,7 +18,10 @@ export function registerClaudeCommand(program: Command): void {
         const port = Number(opts.port)
         console.log(`Starting gateway on port ${port} with profile "${opts.profile}"…`)
         await startGateway(port, opts.profile, false)
-        state = readGatewayState()!
+        state = readGatewayState()
+        if (!state) {
+          throw new Error('Gateway failed to start; no running gateway state was found.')
+        }
       } else if (state.profile !== opts.profile) {
         console.warn(
           `Warning: gateway running with profile "${state.profile}", not "${opts.profile}". ` +

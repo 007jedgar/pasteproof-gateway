@@ -1,21 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
-import { DEFAULT_POLICY, type PolicyConfig } from '@pasteproof/core'
-
-const DEFAULT_PROFILES: Record<string, PolicyConfig> = {
-  default: { ...DEFAULT_POLICY },
-  metabase: { ...DEFAULT_POLICY },
-  datadog: {
-    email: 'tokenize',
-    ip_address: 'tokenize',
-    uuid: 'tokenize',
-    account_id: 'tokenize',
-    phone: 'block',
-    api_key: 'block',
-    bearer_token: 'block',
-  },
-}
+import {
+  DEFAULT_POLICY,
+  defaultProfile,
+  ensureDefaultProfiles,
+  normalizeProfile,
+  type PolicyConfig,
+} from '@pasteproof/core'
 
 export interface GatewayConfig {
   policy: PolicyConfig
@@ -30,30 +22,22 @@ export function loadConfig(): GatewayConfig {
   const profileName = process.env.PASTEPROOF_PROFILE ?? 'default'
   const rehydrate = process.env.REHYDRATE !== 'false'
   const vaultPath = process.env.VAULT_PATH ?? join(configDir, 'pasteproof.db')
+  const profilesDir = join(configDir, 'profiles')
 
-  mkdirSync(join(configDir, 'profiles'), { recursive: true })
-  seedDefaultProfiles(configDir)
+  mkdirSync(profilesDir, { recursive: true, mode: 0o700 })
+  ensureDefaultProfiles(profilesDir)
 
-  const profilePath = join(configDir, 'profiles', `${profileName}.json`)
+  const profilePath = join(profilesDir, `${profileName}.json`)
   let policy: PolicyConfig = DEFAULT_POLICY
 
   if (existsSync(profilePath)) {
-    const raw = JSON.parse(readFileSync(profilePath, 'utf8')) as { policy?: PolicyConfig }
-    if (raw.policy) policy = { ...DEFAULT_POLICY, ...raw.policy }
-  } else if (DEFAULT_PROFILES[profileName]) {
-    policy = DEFAULT_PROFILES[profileName]
+    const raw = JSON.parse(readFileSync(profilePath, 'utf8'))
+    policy = normalizeProfile(raw, profileName).policy
+  } else if (defaultProfile(profileName)) {
+    policy = defaultProfile(profileName)!.policy
   } else if (profileName !== 'default') {
     console.warn(`Profile "${profileName}" not found, using default policy.`)
   }
 
   return { policy, profileName, rehydrate, vaultPath, configDir }
-}
-
-function seedDefaultProfiles(configDir: string): void {
-  for (const [name, policy] of Object.entries(DEFAULT_PROFILES)) {
-    const path = join(configDir, 'profiles', `${name}.json`)
-    if (!existsSync(path)) {
-      writeFileSync(path, JSON.stringify({ name, policy }, null, 2))
-    }
-  }
 }
