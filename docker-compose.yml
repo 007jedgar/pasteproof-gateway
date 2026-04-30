@@ -1,0 +1,17 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - PASTEPROOF_PROFILE=${PASTEPROOF_PROFILE:-default}
+      - REHYDRATE=${REHYDRATE:-true}
+      - VAULT_PATH=/data/pasteproof.db
+      - PASTEPROOF_CONFIG_DIR=/data
+    volumes:
+      - pasteproof-data:/data
+    restart: unless-stopped
+
+volumes:
+  pasteproof-data:

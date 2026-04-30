@@ -1,28 +1,7 @@
 import { createHash } from 'crypto'
 import { detect, type EntityType } from '@pasteproof/detectors'
 import { Vault } from '@pasteproof/vault'
-
-export type Policy = 'tokenize' | 'block'
-
-export interface PolicyConfig {
-  email?: Policy
-  phone?: Policy
-  ip_address?: Policy
-  api_key?: Policy
-  bearer_token?: Policy
-  uuid?: Policy
-  account_id?: Policy
-}
-
-export const DEFAULT_POLICY: PolicyConfig = {
-  email: 'tokenize',
-  phone: 'tokenize',
-  ip_address: 'tokenize',
-  uuid: 'tokenize',
-  account_id: 'tokenize',
-  api_key: 'block',
-  bearer_token: 'block',
-}
+import { DEFAULT_POLICY, type PolicyConfig } from './profiles.js'
 
 function syntheticToken(type: EntityType, realValue: string): string {
   const h = createHash('sha256').update(realValue).digest('hex')
@@ -134,3 +113,15 @@ export function rehydrateText(
 }
 
 export { Vault, detect }
+export {
+  DEFAULT_POLICY,
+  DEFAULT_PROFILES,
+  POLICY_KEYS,
+  defaultProfile,
+  ensureDefaultProfiles,
+  normalizePolicy,
+  normalizeProfile,
+  type Policy,
+  type PolicyConfig,
+  type Profile,
+} from './profiles.js'
