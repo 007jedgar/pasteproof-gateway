@@ -168,3 +168,12 @@ Collect with: `docker compose logs -f gateway | grep '^{' | jq .`
 | 6 — Streaming support | planned |
 | 7 — MCP middleware | planned |
 | 8 — Admin UI + audit dashboard | planned |
+
+---
+
+## 📄 License
+
+Business Source License 1.1 — free for individual, non-commercial use. Converts to Apache 2.0 on January 1, 2030.
+
+Commercial use (team deployments, SaaS, internal corporate) requires a commercial license. See [LICENSE.md](./LICENSE.md) for full terms.
+
